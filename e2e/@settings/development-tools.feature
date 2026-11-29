@@ -46,14 +46,6 @@ Feature: Settings controls
     And I go to the Settings
     Then the settings are shown in the requested order
 
-  @trash-retention
-  Scenario: Trash retention defaults to 30 days and saves the selected duration
-    Given I start with onboarding already completed
-    And I go to the Settings
-    Then Trash Retention offers 30, 90, and 180 days with 30 selected
-    When I select 90 days for Trash Retention
-    Then Trash Retention still shows 90 days after reloading
-
   Scenario: Reference lists and Later are enabled and completed tasks move to Done by default
     Given I start with onboarding already completed
     When I go to the Settings

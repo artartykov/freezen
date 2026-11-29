@@ -703,7 +703,7 @@ When(
     const confirm = this.page.getByRole('alertdialog', {
       name: 'Empty trash?',
     });
-    await buttons(confirm, 'OK').click();
+    await buttons(confirm, 'Delete').click();
     await this.page.getByText('Trash is empty', { exact: true }).waitFor();
     await expectSettings(this.page, url, 1);
     await confirmManualSync(this.page);
@@ -742,41 +742,15 @@ When(
   },
 );
 
-Then(
-  'Trash is empty on the first device and still contains the task on the second',
-  async function (this: AppWorld) {
-    const { other, url } = fixture(this);
-    await openPage(this.page, `${url}/trash`, 'Trash');
-    await this.page.getByText('Trash is empty', { exact: true }).waitFor();
-    assert.equal(
-      await task(other, firstTask).count(),
-      1,
-      'The second device should retain the task in Trash after synchronization',
-    );
-  },
-);
-
-When(
-  'the second device moves the task from Trash back to Inbox',
-  async function (this: AppWorld) {
-    const { other, url } = fixture(this);
-    await openPage(this.page, `${url}/inbox`, 'Inbox');
-    await task(other, firstTask).click();
-    const editor = other.getByRole('dialog', { name: 'To-do', exact: true });
-    await buttons(editor, 'Move').click();
-    const move = other.getByRole('dialog', { name: 'Move', exact: true });
-    await move.getByRole('radio', { name: 'Inbox', exact: true }).click();
-    await task(other, firstTask).waitFor({ state: 'hidden' });
-    await openPage(other, `${url}/inbox`, 'Inbox');
-  },
-);
-
-Then(
-  'the restored task appears in Inbox on both devices',
-  async function (this: AppWorld) {
-    await expectTasks([this.page, fixture(this).other], [firstTask]);
-  },
-);
+Then('Trash is empty on both devices', async function (this: AppWorld) {
+  const { other, url } = fixture(this);
+  await openPage(this.page, `${url}/trash`, 'Trash');
+  await Promise.all(
+    [this.page, other].map((page) =>
+      page.getByText('Trash is empty', { exact: true }).waitFor(),
+    ),
+  );
+});
 
 Then(
   'opening and closing each synchronization overlay preserves the URL and scroll position',

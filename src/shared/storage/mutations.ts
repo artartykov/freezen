@@ -18,7 +18,13 @@ import {
   createTask,
   newId,
 } from './factories';
-import { isInTrashedProject, liveReferences, projectTasks } from './queries';
+import {
+  isInTrashedProject,
+  liveReferences,
+  projectTasks,
+  trashKey,
+} from './queries';
+import type { TrashKind } from './queries';
 
 export type Destination =
   | { kind: 'inbox' }
@@ -261,6 +267,66 @@ export function deleteTasks(data: AppData, ids: string[]): AppData {
   };
 }
 
+type Removal = {
+  tasks?: ReadonlySet<string>;
+  projects?: ReadonlySet<string>;
+  references?: ReadonlySet<string>;
+  items?: ReadonlySet<string>;
+};
+
+function removeEntries(
+  data: AppData,
+  {
+    tasks = new Set(),
+    projects = new Set(),
+    references = new Set(),
+    items = new Set(),
+  }: Removal,
+): AppData {
+  return {
+    ...data,
+    tasks: data.tasks.filter(
+      (task) =>
+        !tasks.has(task.id) &&
+        !(task.projectId !== null && projects.has(task.projectId)),
+    ),
+    projects: data.projects.filter((project) => !projects.has(project.id)),
+    references: data.references.filter(
+      (reference) => !references.has(reference.id),
+    ),
+    referenceItems: data.referenceItems.filter(
+      (item) => !items.has(item.id) && !references.has(item.referenceId),
+    ),
+  };
+}
+
+export function deleteTrashEntries(
+  data: AppData,
+  keys: readonly string[],
+): AppData {
+  const selected = new Set(keys);
+  function matching(
+    kind: TrashKind,
+    entries: { id: string; trashed: boolean; trashId?: string }[],
+  ) {
+    return new Set(
+      entries
+        .filter((entry) => entry.trashed && selected.has(trashKey(kind, entry)))
+        .map(({ id }) => id),
+    );
+  }
+
+  const removal = {
+    tasks: matching('task', data.tasks),
+    projects: matching('project', data.projects),
+    references: matching('reference', data.references),
+    items: matching('item', data.referenceItems),
+  };
+  return Object.values(removal).some(({ size }) => size)
+    ? removeEntries(data, removal)
+    : data;
+}
+
 export function logTasks(data: AppData, ids: string[]): AppData {
   return mapTasks(data, ids, (task) =>
     task.completedAt ? { ...task, logged: true } : task,
@@ -330,11 +396,7 @@ export function restoreProject(data: AppData, id: string): AppData {
 }
 
 export function deleteProject(data: AppData, id: string): AppData {
-  return {
-    ...data,
-    projects: data.projects.filter((project) => project.id !== id),
-    tasks: data.tasks.filter((task) => task.projectId !== id),
-  };
+  return removeEntries(data, { projects: new Set([id]) });
 }
 
 export function addReference(data: AppData, reference: Reference): AppData {
@@ -364,13 +426,7 @@ export function restoreReference(data: AppData, id: string): AppData {
 }
 
 export function deleteReference(data: AppData, id: string): AppData {
-  return {
-    ...data,
-    references: data.references.filter((reference) => reference.id !== id),
-    referenceItems: data.referenceItems.filter(
-      (item) => item.referenceId !== id,
-    ),
-  };
+  return removeEntries(data, { references: new Set([id]) });
 }
 
 export function addReferenceItem(data: AppData, item: ReferenceItem): AppData {
@@ -447,25 +503,55 @@ export function moveReferenceItems(
   );
   if (!items.length) return data;
 
-  const tasks = items.map((item) =>
-    createTask({
-      id: item.id,
-      title: item.title,
-      note: item.note,
-      noteHistory: item.noteHistory,
-      tagIds: item.tagIds,
-      starred: item.starred,
-      projectId,
-      state: projectId === null ? 'inbox' : 'next',
-    }),
+  return replaceItemsWithTasks(
+    data,
+    items.map((item) => itemTask(item, projectId)),
   );
+}
+
+function itemTask(item: ReferenceItem, projectId: string | null) {
+  return createTask({
+    id: item.id,
+    title: item.title,
+    note: item.note,
+    noteHistory: item.noteHistory,
+    tagIds: item.tagIds,
+    starred: item.starred,
+    projectId,
+    state: projectId === null ? 'inbox' : 'next',
+  });
+}
+
+function replaceItemsWithTasks(data: AppData, tasks: Task[]): AppData {
   return {
     ...deleteReferenceItems(
       data,
-      items.map((item) => item.id),
+      tasks.map((task) => task.id),
     ),
     tasks: [...data.tasks, ...tasks],
   };
+}
+
+export function moveOrphanedItemsToInbox(data: AppData): AppData {
+  const listIds = new Set(data.references.map(({ id }) => id));
+  const orphans = data.referenceItems.filter(
+    (item) => !listIds.has(item.referenceId),
+  );
+  if (!orphans.length) return data;
+  return replaceItemsWithTasks(
+    data,
+    orphans.map((item) =>
+      item.trashed
+        ? {
+            ...itemTask(item, null),
+            starred: false,
+            trashed: true,
+            trashId: item.trashId,
+            trashedAt: item.trashedAt,
+          }
+        : itemTask(item, null),
+    ),
+  );
 }
 
 export function restoreReferenceItems(data: AppData, ids: string[]): AppData {

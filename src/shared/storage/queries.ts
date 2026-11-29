@@ -212,9 +212,11 @@ export function trashedReferenceItems(data: AppData) {
   );
 }
 
-type TrashEntry = { id: string; trashId?: string; trashedAt?: string };
+type TrashEntry = { id: string; trashId?: string };
 
-function trashKey(kind: string, entry: TrashEntry) {
+export type TrashKind = 'task' | 'project' | 'reference' | 'item';
+
+export function trashKey(kind: TrashKind, entry: TrashEntry) {
   return JSON.stringify([kind, entry.id, entry.trashId ?? null]);
 }
 
@@ -225,37 +227,20 @@ export function trashedTaskKeys(data: AppData, ids: string[]) {
     .map((task) => trashKey('task', task));
 }
 
-export function trashContents(data: AppData, cleared: readonly string[] = []) {
-  const hidden = new Set(cleared);
-  const entries: { id: string; key: string; trashedAt?: string }[] = [];
+export function trashContents(data: AppData) {
+  const entries: { id: string; key: string }[] = [];
 
-  function visible<T extends TrashEntry>(kind: string, items: T[]) {
-    return items.filter((entry) => {
-      const key = trashKey(kind, entry);
-      if (hidden.has(key)) return false;
-      entries.push({ id: entry.id, key, trashedAt: entry.trashedAt });
-      return true;
-    });
+  function collect<T extends TrashEntry>(kind: TrashKind, items: T[]) {
+    for (const entry of items)
+      entries.push({ id: entry.id, key: trashKey(kind, entry) });
+    return items;
   }
 
-  const tasks = visible('task', trashedTasks(data));
-  const projects = visible('project', trashedProjects(data));
-  const references = visible('reference', trashedReferences(data));
-  const items = visible('item', trashedReferenceItems(data));
+  const tasks = collect('task', trashedTasks(data));
+  const projects = collect('project', trashedProjects(data));
+  const references = collect('reference', trashedReferences(data));
+  const items = collect('item', trashedReferenceItems(data));
   return { tasks, projects, references, items, entries };
-}
-
-export function expiredTrashKeys(
-  data: AppData,
-  cleared: readonly string[],
-  now: number,
-) {
-  const cutoff = now - Number(data.settings.trashRetention) * 86_400_000;
-  return trashContents(data, cleared)
-    .entries.filter(
-      ({ trashedAt }) => trashedAt && Date.parse(trashedAt) <= cutoff,
-    )
-    .map(({ key }) => key);
 }
 
 export function referenceItems(data: AppData, referenceId: string) {

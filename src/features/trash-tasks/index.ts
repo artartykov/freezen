@@ -1,7 +1,7 @@
 export { EmptyTrashButton } from './ui/EmptyTrashButton';
 export { RestoreTrashSheet } from './ui/RestoreTrashSheet';
 export {
-  clearTrashEntries,
-  clearTasksFromTrash,
+  deleteEntriesForever,
+  deleteTasksForever,
   trashTasks,
 } from './model/trash';

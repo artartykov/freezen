@@ -13,7 +13,7 @@ import {
 import { EmptyTrashButton } from '@features/trash-tasks';
 import { useI18n } from '@shared/i18n';
 import { todayIso } from '@shared/lib';
-import { useOverlay, useUiState } from '@shared/model';
+import { useOverlay } from '@shared/model';
 import { findReference, trashContents, useData } from '@shared/storage';
 import { ListLayout } from '@shared/ui/ListLayout';
 
@@ -24,19 +24,26 @@ export function TrashPage() {
   const { filter, setFilter, passes } = useListFilter({ areas: false });
   const context = { data, messages, locale, today: todayIso() };
   const place = messages.places.trash;
-  const clearedTrash = useUiState((state) => state.clearedTrash);
   const {
     tasks: all,
     projects,
     references: lists,
     items,
     entries,
-  } = trashContents(data, clearedTrash);
+  } = trashContents(data);
   const total = entries.length;
   const shown = all.filter((task) => passes(task));
   const shownProjects = projects.filter((project) => passes(project));
   const shownLists = lists.filter((reference) => passes(reference));
   const shownItems = items.filter((item) => passes(item));
+  const shownIds = new Set(
+    [...shown, ...shownProjects, ...shownLists, ...shownItems].map(
+      ({ id }) => id,
+    ),
+  );
+  const shownKeys = entries
+    .filter(({ id }) => shownIds.has(id))
+    .map(({ key }) => key);
 
   return (
     <ListLayout
@@ -64,7 +71,7 @@ export function TrashPage() {
       }
       fab={
         <>
-          <EmptyTrashButton keys={entries.map(({ key }) => key)} />
+          <EmptyTrashButton keys={shownKeys} />
           <CreateTaskButton
             defaults={{ state: 'inbox' }}
             label={messages.common.addTask}

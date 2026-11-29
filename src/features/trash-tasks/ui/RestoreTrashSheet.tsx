@@ -1,6 +1,5 @@
 import { RotateCcw } from 'lucide-react';
 import { useI18n } from '@shared/i18n';
-import { useUiState } from '@shared/model';
 import {
   changeData,
   moveTasks,
@@ -25,9 +24,8 @@ export function RestoreTrashSheet({
 
   function restore() {
     const selected = new Set(ids);
-    const { clearedTrash } = useUiState.getState();
     changeData((data) => {
-      const { tasks, projects, references } = trashContents(data, clearedTrash);
+      const { tasks, projects, references } = trashContents(data);
       let restored = moveTasks(
         data,
         tasks.filter(({ id }) => selected.has(id)).map(({ id }) => id),

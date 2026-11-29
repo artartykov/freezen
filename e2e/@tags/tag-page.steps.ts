@@ -128,13 +128,6 @@ function filterChips(page: Page) {
     .getByRole('button');
 }
 
-When(
-  'I select the {string} filter chip',
-  async function (this: AppWorld, name: string) {
-    await filterChips(this.page).getByText(name, { exact: true }).click();
-  },
-);
-
 Then(
   'I see the following filter chips on the tag page:',
   async function (this: AppWorld, chips: DataTable) {
@@ -166,5 +159,22 @@ Then(
     await tagPageGroup(this.page, 'Projects')
       .getByText(`${name} (0)`, { exact: true })
       .waitFor({ timeout: 4000 });
+  },
+);
+
+When(
+  'I move {string} to Trash',
+  async function (this: AppWorld, title: string) {
+    const task = taskRows(this.page).getByText(title, { exact: true });
+    await task.click();
+    await this.page
+      .getByRole('dialog', { name: 'To-do', exact: true })
+      .getByRole('button', { name: 'Trash', exact: true })
+      .click();
+    await this.page
+      .getByRole('alertdialog', { name: 'Move to Trash?', exact: true })
+      .getByRole('button', { name: 'Trash', exact: true })
+      .click();
+    await task.waitFor({ state: 'hidden' });
   },
 );

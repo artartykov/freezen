@@ -338,15 +338,15 @@ export const en = {
     empty: (count: number) => `Empty Trash (${count})`,
     emptyTitle: 'Empty trash?',
     emptyText:
-      'This will empty the Trash on this device. Items can still be restored from another synced device.',
-    deleteTitle: 'Delete from Trash?',
+      'Everything in the Trash will be removed from all synced devices.',
+    deleteTitle: 'Delete forever?',
     deleteEntriesText:
-      'The selected items will be removed from Trash on this device.',
+      'The selected items will be removed from all synced devices.',
     selectedEntries: 'Selected Trash items',
     deleteText: (count: number): string =>
       count === 1
-        ? 'The to-do will be removed from Trash on this device.'
-        : 'The to-dos will be removed from Trash on this device.',
+        ? 'The to-do will be removed from all synced devices.'
+        : 'The to-dos will be removed from all synced devices.',
     projectsText: (count: number): string =>
       count === 1
         ? 'The project and its to-dos will go to the Trash.'
@@ -631,8 +631,6 @@ export const en = {
     automatic: 'Automatic',
     manual: 'Manual',
     areaFiltering: 'Area Filtering',
-    trashRetention: 'Trash Retention',
-    trashRetentionDays: (days: string) => `${days} days`,
     areaFilteringTip:
       'When globally filtering by area, you have the option of letting items unassigned to any area be included in view, or excluded.',
     includeUnassigned: 'Include unassigned items',

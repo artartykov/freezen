@@ -1,7 +1,8 @@
 import type { Messages } from '@shared/i18n';
-import { askConfirm, useUiState } from '@shared/model';
+import { askConfirm } from '@shared/model';
 import {
   changeData,
+  deleteTrashEntries,
   getData,
   moveTasks,
   trashedTaskKeys,
@@ -23,13 +24,13 @@ export function trashTasks(
   });
 }
 
-export function clearTasksFromTrash(
+export function deleteTasksForever(
   ids: string[],
   messages: Messages,
   onDone?: () => void,
 ) {
   const keys = trashedTaskKeys(getData(), ids);
-  confirmClearTrash(
+  confirmDeleteForever(
     keys,
     messages,
     messages.trash.deleteText(keys.length),
@@ -37,15 +38,20 @@ export function clearTasksFromTrash(
   );
 }
 
-export function clearTrashEntries(
+export function deleteEntriesForever(
   keys: string[],
   messages: Messages,
   onDone: () => void,
 ) {
-  confirmClearTrash(keys, messages, messages.trash.deleteEntriesText, onDone);
+  confirmDeleteForever(
+    keys,
+    messages,
+    messages.trash.deleteEntriesText,
+    onDone,
+  );
 }
 
-function confirmClearTrash(
+function confirmDeleteForever(
   keys: string[],
   messages: Messages,
   text: string,
@@ -57,7 +63,7 @@ function confirmClearTrash(
     confirm: messages.editor.delete,
     danger: true,
     onConfirm: () => {
-      useUiState.getState().clearTrash(keys);
+      changeData((data) => deleteTrashEntries(data, keys));
       onDone?.();
     },
   });
@@ -67,8 +73,8 @@ export function confirmEmptyTrash(messages: Messages, keys: string[]) {
   askConfirm({
     title: messages.trash.emptyTitle,
     text: messages.trash.emptyText,
-    confirm: messages.common.ok,
+    confirm: messages.editor.delete,
     danger: true,
-    onConfirm: () => useUiState.getState().clearTrash(keys),
+    onConfirm: () => changeData((data) => deleteTrashEntries(data, keys)),
   });
 }

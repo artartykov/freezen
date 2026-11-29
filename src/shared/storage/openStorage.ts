@@ -25,6 +25,7 @@ import {
 } from './document';
 import type { AppData } from './document';
 import { createDocumentSync, sameHeads } from './documentSync';
+import { moveOrphanedItems } from './orphans';
 import { reconcileData } from './reconcile';
 import {
   journalRecovery,
@@ -229,7 +230,10 @@ export async function openStorage(seed: () => AppData) {
 
   function adopt(doc: DataDocument) {
     const data = readDataDocument(doc);
-    const resolved = archiveTextConflicts(mergeDuplicateTags(doc, data));
+    const repaired = repairOrphanedItems(doc, data);
+    const resolved = archiveTextConflicts(
+      mergeDuplicateTags(repaired.doc, repaired.data),
+    );
     publish(resolved, resolved === doc ? data : readDataDocument(resolved));
   }
 
@@ -321,7 +325,8 @@ export async function openStorage(seed: () => AppData) {
     }
   }
 
-  const resolved = mergeDuplicateTags(latest, view);
+  const repaired = repairOrphanedItems(latest, view);
+  const resolved = mergeDuplicateTags(repaired.doc, repaired.data);
   if (resolved !== latest) {
     latest = resolved;
     view = readDataDocument(latest);
@@ -379,6 +384,15 @@ export async function openStorage(seed: () => AppData) {
     event.preventDefault();
     event.returnValue = true;
   });
+}
+
+function repairOrphanedItems(doc: DataDocument, data: AppData) {
+  try {
+    return moveOrphanedItems(doc, data);
+  } catch (error) {
+    console.error(error);
+    return { doc, data };
+  }
 }
 
 function encodeJournal(bytes: Uint8Array) {

@@ -316,7 +316,7 @@ function recoverReferences(doc: DataDocument): StoredCollection {
       if (action !== 'del' || obj !== collection || !missing.has(key)) continue;
       const parent = before.references[key];
       if (parent === undefined) continue;
-      recovered[key] = parent;
+      if (parent.trashed !== true) recovered[key] = parent;
       missing.delete(key);
     }
     if (!missing.size) break;
@@ -419,9 +419,7 @@ export function newDataDocument(data: AppData) {
     (draft) => {
       draft.version = schemaVersion;
       for (const key of collections) draft[key] = {};
-      const settings = encode(defaultData.settings) as StoredRecord;
-      delete settings.trashRetention;
-      draft.settings = settings;
+      draft.settings = encode(defaultData.settings) as StoredRecord;
     },
   );
   return updateDataDocument(Automerge.clone(schema), defaultData, data);

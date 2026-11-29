@@ -79,3 +79,15 @@ Given(
     await openAfterOnboarding(this);
   },
 );
+
+When(
+  'I select the {string} filter chip',
+  async function (this: AppWorld, name: string) {
+    await this.page
+      .getByRole('main')
+      .getByRole('group', { name: 'Filter', exact: true })
+      .getByRole('button')
+      .getByText(name, { exact: true })
+      .click();
+  },
+);
