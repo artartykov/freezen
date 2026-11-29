@@ -136,6 +136,7 @@ When(
     const device = getAndroidDevice();
     await shell('cmd statusbar expand-notifications');
     await device.tap({ text });
+    await shell('cmd statusbar collapse');
     await waitFor(
       async () => /^\d+$/.test((await shell(`pidof ${packageName}`)).trim()),
       'FreeZen did not open from the notification',
