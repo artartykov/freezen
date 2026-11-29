@@ -100,12 +100,11 @@ Given(
     await shell(`am force-stop ${packageName}`);
     const remindAt = (await deviceTime()) + minute;
     reminders.set(this, remindAt);
-    const bytes = await documentBytes({
-      ...defaultData,
-      tasks: [
-        createTask({ title, remindAt: new Date(remindAt).toISOString() }),
-      ],
+    const task = createTask({
+      title,
+      remindAt: new Date(remindAt).toISOString(),
     });
+    const bytes = await documentBytes({ ...defaultData, tasks: [task] });
     await getAndroidDevice().push(Buffer.from(bytes), uploadPath);
     await shell(`chmod 644 ${uploadPath}`);
     await shell(
@@ -113,6 +112,14 @@ Given(
     );
     await shell(`rm -f ${uploadPath}`);
     await this.openApp();
+    await this.page.waitForFunction(
+      (id) => localStorage.getItem('freezen-reminders')?.includes(id) ?? false,
+      task.id,
+    );
+    await waitFor(
+      async () => (await shell('dumpsys alarm')).includes(packageName),
+      'Android did not schedule the reminder',
+    );
   },
 );
 
