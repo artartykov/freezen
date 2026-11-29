@@ -16,12 +16,10 @@ export function placeCount(
   place: string,
   today: string,
   visible: Visible,
-  clearedTrash: readonly string[],
 ) {
   if (place === 'logbook')
     return logbookTasks(data, today).filter(visible).length;
-  if (place === 'trash')
-    return trashContents(data, clearedTrash).entries.length;
+  if (place === 'trash') return trashContents(data).entries.length;
   if (place === 'inbox')
     return stateTasks(data, 'inbox', today).filter((task) => !task.completedAt)
       .length;

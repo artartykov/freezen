@@ -19,8 +19,18 @@ import {
   createTag,
   createTask,
 } from './factories';
-import { convertReferenceToProject } from './mutations';
-import { liveReferenceItems } from './queries';
+import {
+  convertReferenceToProject,
+  deleteTrashEntries,
+  restoreProject,
+  restoreReference,
+  trashProject,
+  trashReference,
+  updateReferenceItem,
+  updateTask,
+} from './mutations';
+import { moveOrphanedItems } from './orphans';
+import { liveReferenceItems, trashContents } from './queries';
 
 beforeAll(async () => {
   const resolveModule = createRequire(import.meta.url);
@@ -111,6 +121,7 @@ describe('Automerge storage', () => {
     expect(data.tasks).toEqual(converted.tasks);
     expect(data.references).toEqual([reference]);
     expect(liveReferenceItems(data)).toEqual([item]);
+    expect(moveOrphanedItems(merged, data).doc).toBe(merged);
 
     const edited = { ...reference, name: 'Recovered links' };
     const updated = updateDataDocument(merged, data, {
@@ -202,6 +213,122 @@ describe('Automerge storage', () => {
       tasks: [{ ...task, title: 'Edited elsewhere' }],
     });
     expect(readDataDocument(Automerge.merge(left, right)).tasks).toEqual([]);
+  });
+
+  it('keeps a permanent deletion from Trash when another device restores and edits the entries offline', () => {
+    const project = createProject({ name: 'Project' });
+    const reference = createReference({ name: 'List' });
+    const task = createTask({ title: 'Task', projectId: project.id });
+    const item = createReferenceItem({ referenceId: reference.id });
+    const live = createTask({ title: 'Live' });
+    const base = trashReference(
+      trashProject(
+        {
+          ...defaultData,
+          tasks: [task, live],
+          projects: [project],
+          references: [reference],
+          referenceItems: [item],
+        },
+        project.id,
+      ),
+      reference.id,
+    );
+    const original = newDataDocument(base);
+    const other = Automerge.clone(original);
+    const keys = trashContents(base).entries.map(({ key }) => key);
+    const deleted = updateDataDocument(
+      original,
+      base,
+      deleteTrashEntries(base, keys),
+    );
+    const restored = restoreReference(
+      restoreProject(base, project.id),
+      reference.id,
+    );
+    const edited = updateReferenceItem(
+      updateTask(restored, task.id, { title: 'Edited offline' }),
+      item.id,
+      { title: 'Edited offline' },
+    );
+    const offline = updateDataDocument(other, base, edited);
+
+    for (const merged of [
+      Automerge.merge(Automerge.clone(deleted), offline),
+      Automerge.merge(Automerge.clone(offline), deleted),
+    ]) {
+      const data = readDataDocument(loadDataDocument(Automerge.save(merged)));
+      expect(data.tasks).toEqual([live]);
+      expect(data.projects).toEqual([]);
+      expect(data.references).toEqual([]);
+      expect(data.referenceItems).toEqual([]);
+    }
+  });
+
+  it('moves an item added offline to a permanently deleted list to the Inbox', () => {
+    const reference = createReference({ name: 'List' });
+    const base = trashReference(
+      { ...defaultData, references: [reference] },
+      reference.id,
+    );
+    const original = newDataDocument(base);
+    const other = Automerge.clone(original);
+    const keys = trashContents(base).entries.map(({ key }) => key);
+    const deleted = updateDataDocument(
+      original,
+      base,
+      deleteTrashEntries(base, keys),
+    );
+    const item = createReferenceItem({
+      referenceId: reference.id,
+      title: 'Added offline',
+    });
+    const offline = updateDataDocument(other, base, {
+      ...restoreReference(base, reference.id),
+      referenceItems: [item],
+    });
+
+    const repaired = [
+      Automerge.merge(Automerge.clone(deleted), offline),
+      Automerge.merge(Automerge.clone(offline), deleted),
+    ].map((doc) => moveOrphanedItems(doc, readDataDocument(doc)).doc);
+    for (const doc of repaired) {
+      const data = readDataDocument(loadDataDocument(Automerge.save(doc)));
+      expect(data.references).toEqual([]);
+      expect(data.referenceItems).toEqual([]);
+      expect(data.tasks).toEqual([
+        expect.objectContaining({
+          id: item.id,
+          title: 'Added offline',
+          state: 'inbox',
+          projectId: null,
+          trashed: false,
+        }),
+      ]);
+    }
+
+    const converged = readDataDocument(
+      Automerge.merge(Automerge.clone(repaired[0]), repaired[1]),
+    );
+    expect(converged.tasks.map(({ id }) => id)).toEqual([item.id]);
+    expect(converged.referenceItems).toEqual([]);
+    expect(
+      moveOrphanedItems(repaired[0], readDataDocument(repaired[0])).doc,
+    ).toBe(repaired[0]);
+  });
+
+  it('keeps the shared schema change stable', () => {
+    expect(Automerge.getHeads(newDataDocument(defaultData))).toEqual([
+      '3730e5bbceaf038e02818fee2c9639bf2fd1074a2ae5cb1f912c14f81c23ad44',
+    ]);
+  });
+
+  it('loads settings saved with the retired Trash retention option', () => {
+    const doc = Automerge.change(newDataDocument(defaultData), (draft) => {
+      draft.settings.trashRetention = new Automerge.ImmutableString('90');
+    });
+    const data = readDataDocument(loadDataDocument(Automerge.save(doc)));
+    expect(data.settings).toEqual(defaultData.settings);
   });
 });
 

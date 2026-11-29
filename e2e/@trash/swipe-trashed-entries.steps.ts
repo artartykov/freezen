@@ -67,7 +67,7 @@ When(
       .getByRole('button', { name: 'Delete', exact: true })
       .click();
     await this.page
-      .getByRole('alertdialog', { name: 'Delete from Trash?' })
+      .getByRole('alertdialog', { name: 'Delete forever?' })
       .getByRole('button', { name: 'Delete', exact: true })
       .click();
   },

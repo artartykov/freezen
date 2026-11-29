@@ -17,13 +17,12 @@ import { endSelection, useSelection } from '@features/select-tasks';
 import { applyTaskDue, DateDialog } from '@features/set-due-date';
 import { applyTaskTags, TagSheet } from '@features/set-tags';
 import {
-  clearTasksFromTrash,
-  clearTrashEntries,
+  deleteEntriesForever,
+  deleteTasksForever,
   RestoreTrashSheet,
   trashTasks,
 } from '@features/trash-tasks';
 import { useI18n } from '@shared/i18n';
-import { useUiState } from '@shared/model';
 import { trashContents, useData } from '@shared/storage';
 import { SelectionBar } from './SelectionBar';
 
@@ -36,7 +35,6 @@ export function BulkActions({
   const { messages } = useI18n();
   const ids = useSelection((state) => state.ids);
   const data = useData();
-  const clearedTrash = useUiState((state) => state.clearedTrash);
   const [sheet, setSheet] = useState<'move' | 'tags' | 'due' | null>(null);
   const idSet = new Set(ids);
   const tasks = data.tasks.filter((task) => idSet.has(task.id));
@@ -44,7 +42,7 @@ export function BulkActions({
   if (!ids.length) return null;
 
   if (trash && tasks.length !== ids.length) {
-    const { projects, references, entries } = trashContents(data, clearedTrash);
+    const { projects, references, entries } = trashContents(data);
     const keys = entries
       .filter(({ id }) => idSet.has(id))
       .map(({ key }) => key);
@@ -60,7 +58,7 @@ export function BulkActions({
         label={messages.trash.selectedEntries}
         trashLabel={messages.editor.delete}
         onMove={() => setSheet('move')}
-        onTrash={() => clearTrashEntries(keys, messages, endSelection)}
+        onTrash={() => deleteEntriesForever(keys, messages, endSelection)}
         menu={[
           {
             label: messages.selection.share,
@@ -96,7 +94,7 @@ export function BulkActions({
       onMove={() => setSheet('move')}
       onTrash={() =>
         trash
-          ? clearTasksFromTrash(ids, messages, endSelection)
+          ? deleteTasksForever(ids, messages, endSelection)
           : trashTasks(ids, messages, endSelection)
       }
       menu={[

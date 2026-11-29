@@ -68,22 +68,18 @@ Feature: Device sync
       Then the added item is available in the recovered list on both devices
 
     @device-sync
-    Scenario: Empty Trash affects only the device that emptied it
+    Scenario: Empty Trash deletes the task on every synchronized device
       When the first device moves its task to Trash
       Then the task appears in Trash on both devices
       When the first device empties its Trash and synchronizes
-      Then Trash is empty on the first device and still contains the task on the second
-      When the second device moves the task from Trash back to Inbox
-      Then the restored task appears in Inbox on both devices
-      When the first device moves its task to Trash
-      Then the task appears in Trash on both devices
+      Then Trash is empty on both devices
 
     @device-sync
-    Scenario Outline: Deleting a task from Trash using the <action> affects only the current device
+    Scenario Outline: Deleting a task from Trash using the <action> deletes it on every synchronized device
       When the first device moves its task to Trash
       Then the task appears in Trash on both devices
       When the first device deletes its task from Trash using the "<action>" and synchronizes
-      Then Trash is empty on the first device and still contains the task on the second
+      Then Trash is empty on both devices
 
       Examples:
         | action         |
