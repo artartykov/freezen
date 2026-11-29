@@ -10,6 +10,7 @@ import {
   connectToApp,
   getAndroidDevice,
   packageName,
+  waitForLocalStorageOnDisk,
 } from '../common.android-steps';
 import type { AppWorld } from '../world';
 import './task-reminder.shared';
@@ -100,6 +101,7 @@ Given(
 );
 
 When('I put the app in the background', async function (this: AppWorld) {
+  await waitForLocalStorageOnDisk(this);
   await shell('input keyevent KEYCODE_HOME');
   await setTimeout(1_000);
   await shell(`am kill ${packageName}`);

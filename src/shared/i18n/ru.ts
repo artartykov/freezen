@@ -440,6 +440,8 @@ export const ru = {
     thisEvening: 'Сегодня вечером',
     tomorrowMorning: 'Завтра утром',
     nextWeek: 'На следующей неделе',
+    notificationsOff: 'Уведомления выключены',
+    turnOn: 'Включить',
   },
   repeat: {
     title: 'Повтор',

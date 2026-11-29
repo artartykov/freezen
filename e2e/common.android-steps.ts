@@ -161,7 +161,7 @@ Given(
   },
 );
 
-async function waitForLocalStorageOnDisk(world: AppWorld) {
+export async function waitForLocalStorageOnDisk(world: AppWorld) {
   const values = await world.page.evaluate(() =>
     Object.keys(localStorage).map((key) => localStorage.getItem(key) ?? ''),
   );

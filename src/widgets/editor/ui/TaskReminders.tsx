@@ -1,5 +1,11 @@
 import { Bell, BellRing, Repeat as RepeatIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '@shared/i18n';
+import {
+  notificationAccess,
+  requestNotificationAccess,
+} from '@shared/platform';
+import type { NotificationAccess } from '@shared/platform';
 import type { Task } from '@shared/storage';
 import { formatReminder } from '../lib/reminder';
 import { PropertyRow } from './PropertyRow';
@@ -21,6 +27,7 @@ export function TaskReminders({
   onChange,
 }: TaskRemindersProps) {
   const { locale, messages } = useI18n();
+  const [access, checkAccess] = useNotificationAccess(task.remindAt);
 
   function remind(remindAt: string | null) {
     onChange({ remindAt });
@@ -46,6 +53,20 @@ export function TaskReminders({
           <span className="text-muted">{messages.remind.title}</span>
         )}
       </PropertyRow>
+      {task.remindAt && access === 'blocked' && (
+        <div className="flex min-h-12 items-center gap-4 pr-4 pl-14 text-sm text-muted">
+          <span className="flex-1">{messages.remind.notificationsOff}</span>
+          <button
+            type="button"
+            className="cursor-pointer font-medium text-accent"
+            onClick={() => {
+              void requestNotificationAccess().finally(checkAccess);
+            }}
+          >
+            {messages.remind.turnOn}
+          </button>
+        </div>
+      )}
       <PropertyRow
         icon={<RepeatIcon aria-hidden="true" />}
         empty
@@ -66,4 +87,22 @@ export function TaskReminders({
       )}
     </>
   );
+}
+
+function useNotificationAccess(remindAt: string | null) {
+  const [access, setAccess] = useState<NotificationAccess | null>(null);
+  const [check, setCheck] = useState(0);
+
+  useEffect(() => {
+    if (!remindAt) return;
+    let current = true;
+    void notificationAccess().then((value) => {
+      if (current) setAccess(value);
+    });
+    return () => {
+      current = false;
+    };
+  }, [remindAt, check]);
+
+  return [access, () => setCheck((value) => value + 1)] as const;
 }

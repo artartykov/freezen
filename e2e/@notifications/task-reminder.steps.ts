@@ -43,40 +43,34 @@ function reminderTimes(world: AppWorld) {
   return times;
 }
 
+const fakeNotifications = `
+  window.e2eNotifications = [];
+  window.Notification = class extends EventTarget {
+    static get permission() {
+      return window.e2eNotificationPermission ?? 'granted';
+    }
+    static requestPermission() {
+      return Promise.resolve(this.permission);
+    }
+    constructor(title, options = {}) {
+      super();
+      this.title = title;
+      this.body = options.body ?? '';
+      this.onclick = null;
+      window.e2eNotifications.push(this);
+    }
+    close() {}
+    click() {
+      const event = new Event('click');
+      this.onclick?.(event);
+      this.dispatchEvent(event);
+    }
+  };
+`;
+
 async function installNotifications(page: Page) {
   await page.clock.install({ time: startTime });
-  await page.addInitScript(() => {
-    const target = window as unknown as NotificationWindow;
-    target.e2eNotifications = [];
-    class FakeNotification extends EventTarget {
-      static get permission(): NotificationPermission {
-        return target.e2eNotificationPermission ?? 'granted';
-      }
-      static requestPermission() {
-        return Promise.resolve(FakeNotification.permission);
-      }
-      title: string;
-      body: string;
-      onclick: ((event: Event) => void) | null = null;
-      constructor(title: string, options: NotificationOptions = {}) {
-        super();
-        this.title = title;
-        this.body = options.body ?? '';
-        target.e2eNotifications.push(this);
-      }
-      close() {}
-      click() {
-        const event = new Event('click');
-        this.onclick?.(event);
-        this.dispatchEvent(event);
-      }
-    }
-    Object.defineProperty(window, 'Notification', {
-      value: FakeNotification,
-      configurable: true,
-      writable: true,
-    });
-  });
+  await page.addInitScript({ content: fakeNotifications });
 }
 
 Before({ tags: '@notifications' }, async function (this: AppWorld) {

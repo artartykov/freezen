@@ -427,6 +427,8 @@ export const en = {
     thisEvening: 'This evening',
     tomorrowMorning: 'Tomorrow morning',
     nextWeek: 'Next week',
+    notificationsOff: 'Notifications are off',
+    turnOn: 'Turn on',
   },
   repeat: {
     title: 'Repeat',
