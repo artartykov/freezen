@@ -6,6 +6,7 @@ import {
   readDataDocument,
 } from '../src/shared/storage/automerge';
 import type { AppData } from '../src/shared/storage/document';
+import type { Page } from 'playwright';
 import { pageHeading } from './navigation';
 import type { AppWorld } from './world';
 
@@ -36,7 +37,7 @@ export async function openAfterOnboarding(world: AppWorld) {
   await pageHeading(world.page, 'Focus').waitFor();
 }
 
-async function initializeAutomerge() {
+export async function initializeAutomerge() {
   if (Automerge.isWasmInitialized()) return;
   const wasm = await readFile(
     resolveModule.resolve('@automerge/automerge/automerge.wasm'),
@@ -45,8 +46,24 @@ async function initializeAutomerge() {
 }
 
 export async function readBrowserData(world: AppWorld) {
+  return readPageData(world.page);
+}
+
+export async function documentBytes(data: AppData) {
   await initializeAutomerge();
-  const bytes = await world.page.evaluate(
+  return Automerge.save(newDataDocument(data));
+}
+
+export async function documentData(bytes: Uint8Array) {
+  await initializeAutomerge();
+  return readDataDocument(
+    Automerge.load<Parameters<typeof readDataDocument>[0]>(bytes),
+  );
+}
+
+export async function readPageData(page: Page) {
+  await initializeAutomerge();
+  const bytes = await page.evaluate(
     () =>
       new Promise<number[]>((resolve, reject) => {
         const open = indexedDB.open('freezen', 1);
@@ -81,14 +98,24 @@ export async function openWithBrowserData(
   data: AppData,
   lastPath: string,
 ) {
+  await saveBrowserData(world.page, data, lastPath);
+  await world.openApp();
+}
+
+export async function saveBrowserData(
+  page: Page,
+  data: AppData,
+  lastPath: string,
+  appUrl = browserAppUrl,
+) {
   await initializeAutomerge();
   const bytes = Array.from(Automerge.save(newDataDocument(data)));
-  const url = new URL('/e2e-fixture', browserAppUrl).href;
-  await world.page.route(url, (route) => route.fulfill({ body: '' }), {
+  const url = new URL('/e2e-fixture', appUrl).href;
+  await page.route(url, (route) => route.fulfill({ body: '' }), {
     times: 1,
   });
-  await world.page.goto(url);
-  await world.page.evaluate(
+  await page.goto(url);
+  await page.evaluate(
     async ({ bytes, lastPath }) => {
       localStorage.setItem(
         'freezen-ui',
@@ -121,5 +148,4 @@ export async function openWithBrowserData(
     },
     { bytes, lastPath },
   );
-  await world.openApp();
 }

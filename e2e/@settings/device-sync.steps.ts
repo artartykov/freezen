@@ -22,7 +22,7 @@ type Fixture = {
 
 const fixtures = new WeakMap<AppWorld, Fixture>();
 
-function fixture(world: AppWorld) {
+export function fixture(world: AppWorld) {
   const run = fixtures.get(world);
   if (!run) throw new Error('Device sync fixture is missing');
   return run;
@@ -76,7 +76,7 @@ After({ tags: '@device-sync' }, async function (this: AppWorld) {
   await run.server.close();
 });
 
-async function openPage(page: Page, url: string, title: string) {
+export async function openPage(page: Page, url: string, title: string) {
   await page.goto(url);
   await pageHeading(page, title).waitFor();
 }
@@ -85,7 +85,7 @@ function task(page: Page, name: string) {
   return taskRows(page).getByText(name, { exact: true });
 }
 
-function buttons(scope: Page | Locator, name: string | RegExp) {
+export function buttons(scope: Page | Locator, name: string | RegExp) {
   return scope.getByRole('button', { name, exact: true });
 }
 
@@ -186,7 +186,7 @@ When(
   },
 );
 
-async function requestPairing(host: Page, guest: Page) {
+export async function requestPairing(host: Page, guest: Page) {
   await buttons(host, 'Show code').click();
   const code = host.getByRole('dialog', { name: 'Pairing code', exact: true });
   const output = code
