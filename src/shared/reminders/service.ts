@@ -36,7 +36,7 @@ function reconcile(openTask: (taskId: string) => void) {
   const data = getData();
   const { scheduled } = useScheduledReminders.getState();
   const plan = planReminders(data, scheduled, Date.now(), {
-    firesWhileClosed: remindersFireWhileClosed,
+    firesWhileClosed: remindersFireWhileClosed(),
     showMissed,
   });
   const next = { ...scheduled };

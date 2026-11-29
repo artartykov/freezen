@@ -11,7 +11,9 @@ import {
 export type ReminderNotice = { id: number; title: string; at: Date };
 export type NotificationAccess = 'granted' | 'blocked' | 'unsupported';
 
-export const remindersFireWhileClosed = isTauri();
+export function remindersFireWhileClosed() {
+  return isTauri();
+}
 
 function browserNotifications() {
   return typeof window.Notification === 'function' ? window.Notification : null;

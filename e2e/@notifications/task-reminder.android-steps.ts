@@ -23,6 +23,7 @@ const reminderStepTimeout = 120_000;
 const documentName = 'data.automerge';
 const uploadPath = '/data/local/tmp/freezen-e2e.automerge';
 const reminders = new WeakMap<AppWorld, number>();
+const consoles = new WeakMap<AppWorld, string[]>();
 
 async function shell(command: string) {
   return (await getAndroidDevice().shell(command)).toString();
@@ -158,6 +159,11 @@ When(
       'FreeZen did not open from the notification',
     );
     this.page = await connectWithRetries();
+    const messages: string[] = [];
+    consoles.set(this, messages);
+    this.page.on('console', (message) =>
+      messages.push(`console ${message.type()}: ${message.text()}`),
+    );
   },
 );
 
@@ -186,7 +192,17 @@ After({ tags: '@notifications' }, async function (this: AppWorld, { result }) {
     ),
   );
   const lines = (matching.length ? matching : log).slice(-120);
+  const state = await this.page
+    ?.evaluate(() =>
+      JSON.stringify({
+        href: location.href,
+        reminders: localStorage.getItem('freezen-reminders'),
+        ui: localStorage.getItem('freezen-ui'),
+        tauri: 'isTauri' in globalThis,
+      }),
+    )
+    .catch((error: unknown) => String(error));
   console.log(
-    [`Page: ${this.page?.url() ?? 'not connected'}`, ...lines].join('\n'),
+    [`State: ${state}`, ...(consoles.get(this) ?? []), ...lines].join('\n'),
   );
 });
