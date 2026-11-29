@@ -99,6 +99,7 @@ export function planReminders(
     }
   }
 
+  const tasksById = new Map(data.tasks.map((task) => [task.id, task]));
   for (const [taskId, known] of Object.entries(scheduled)) {
     if (activeIds.has(taskId)) continue;
     plan.forget.push(taskId);
@@ -106,7 +107,7 @@ export function planReminders(
       plan.cancel.push(notificationId(taskId));
       continue;
     }
-    const task = data.tasks.find((candidate) => candidate.id === taskId);
+    const task = tasksById.get(taskId);
     if (
       !options.systemSchedules &&
       options.showMissed &&
