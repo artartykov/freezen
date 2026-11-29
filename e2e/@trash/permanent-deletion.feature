@@ -1,8 +1,5 @@
 Feature: Permanent deletion from Trash
 
-  Deleting from Trash removes entries from the saved data, so they do not
-  return when the view state stored on this device is reset.
-
   Scenario Outline: Deleting a to-do from Trash using the <action> deletes it from the data
     Given Trash contains the to-dos "Old task" and "Kept task"
     When I go to the Trash
