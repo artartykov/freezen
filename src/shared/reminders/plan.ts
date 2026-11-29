@@ -1,7 +1,8 @@
 import { isInTrashedProject } from '@shared/storage';
-import type { AppData } from '@shared/storage';
+import type { AppData, Task } from '@shared/storage';
 
-export type ScheduledReminders = Record<string, string>;
+export type ScheduledReminder = { at: string; title: string };
+export type ScheduledReminders = Record<string, ScheduledReminder>;
 
 export type Reminder = {
   taskId: string;
@@ -18,6 +19,12 @@ export type ReminderPlan = {
   forget: string[];
 };
 
+export type PlanOptions = {
+  systemSchedules: boolean;
+  showMissed: boolean;
+  rescheduleAll: boolean;
+};
+
 export function notificationId(taskId: string) {
   let hash = 0;
   for (const character of taskId) {
@@ -26,20 +33,23 @@ export function notificationId(taskId: string) {
   return Math.abs(hash % 2_147_483_647) || 1;
 }
 
+function isActive(data: AppData, task: Task) {
+  return !task.completedAt && !task.trashed && !isInTrashedProject(data, task);
+}
+
+function reminderOf(task: Task, at: string): Reminder {
+  return {
+    taskId: task.id,
+    id: notificationId(task.id),
+    title: task.title,
+    at,
+  };
+}
+
 export function activeReminders(data: AppData): Reminder[] {
   return data.tasks.flatMap((task) =>
-    task.remindAt &&
-    !task.completedAt &&
-    !task.trashed &&
-    !isInTrashedProject(data, task)
-      ? [
-          {
-            taskId: task.id,
-            id: notificationId(task.id),
-            title: task.title,
-            at: task.remindAt,
-          },
-        ]
+    task.remindAt && isActive(data, task)
+      ? [reminderOf(task, task.remindAt)]
       : [],
   );
 }
@@ -48,7 +58,7 @@ export function planReminders(
   data: AppData,
   scheduled: ScheduledReminders,
   now: number,
-  options: { firesWhileClosed: boolean; showMissed: boolean },
+  options: PlanOptions,
 ): ReminderPlan {
   const plan: ReminderPlan = {
     schedule: [],
@@ -61,28 +71,51 @@ export function planReminders(
   const activeIds = new Set(active.map(({ taskId }) => taskId));
 
   for (const reminder of active) {
+    const known = scheduled[reminder.taskId];
     if (Date.parse(reminder.at) > now) {
-      if (scheduled[reminder.taskId] !== reminder.at) {
+      if (
+        (options.systemSchedules && options.rescheduleAll) ||
+        known?.at !== reminder.at ||
+        known.title !== reminder.title
+      ) {
         plan.schedule.push(reminder);
       }
-    } else if (
-      options.firesWhileClosed &&
-      scheduled[reminder.taskId] === reminder.at
-    ) {
+    } else if (options.systemSchedules && known?.at === reminder.at) {
       plan.clear.push(reminder.taskId);
+      plan.forget.push(reminder.taskId);
     } else if (options.showMissed) {
       plan.show.push(reminder);
-      plan.clear.push(reminder.taskId);
+      if (known) plan.forget.push(reminder.taskId);
     }
   }
 
-  for (const [taskId, at] of Object.entries(scheduled)) {
-    const replaced = plan.schedule.some(
-      (reminder) => reminder.taskId === taskId,
-    );
-    if (activeIds.has(taskId) && !replaced) continue;
-    if (Date.parse(at) > now) plan.cancel.push(notificationId(taskId));
-    else plan.forget.push(taskId);
+  for (const task of data.tasks) {
+    if (
+      task.remindAt &&
+      Date.parse(task.remindAt) <= now &&
+      !isActive(data, task)
+    ) {
+      plan.clear.push(task.id);
+    }
+  }
+
+  for (const [taskId, known] of Object.entries(scheduled)) {
+    if (activeIds.has(taskId)) continue;
+    plan.forget.push(taskId);
+    if (Date.parse(known.at) > now) {
+      plan.cancel.push(notificationId(taskId));
+      continue;
+    }
+    const task = data.tasks.find((candidate) => candidate.id === taskId);
+    if (
+      !options.systemSchedules &&
+      options.showMissed &&
+      task &&
+      task.remindAt === null &&
+      isActive(data, task)
+    ) {
+      plan.show.push(reminderOf(task, known.at));
+    }
   }
 
   return plan;

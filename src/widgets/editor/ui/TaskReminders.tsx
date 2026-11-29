@@ -60,7 +60,11 @@ export function TaskReminders({
             type="button"
             className="cursor-pointer font-medium text-accent"
             onClick={() => {
-              void requestNotificationAccess().finally(checkAccess);
+              requestNotificationAccess()
+                .catch((error: unknown) => {
+                  console.error('Notifications', error);
+                })
+                .finally(checkAccess);
             }}
           >
             {messages.remind.turnOn}
@@ -96,9 +100,13 @@ function useNotificationAccess(remindAt: string | null) {
   useEffect(() => {
     if (!remindAt) return;
     let current = true;
-    void notificationAccess().then((value) => {
-      if (current) setAccess(value);
-    });
+    notificationAccess()
+      .then((value) => {
+        if (current) setAccess(value);
+      })
+      .catch((error: unknown) => {
+        console.error('Notifications', error);
+      });
     return () => {
       current = false;
     };

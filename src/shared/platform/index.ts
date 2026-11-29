@@ -21,9 +21,9 @@ export {
   cancelReminder,
   listenToReminderOpens,
   notificationAccess,
-  remindersFireWhileClosed,
   requestNotificationAccess,
   scheduleReminder,
   showReminder,
+  systemSchedulesReminders,
 } from './notifications';
 export type { NotificationAccess, ReminderNotice } from './notifications';

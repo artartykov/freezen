@@ -11,8 +11,8 @@ import {
 export type ReminderNotice = { id: number; title: string; at: Date };
 export type NotificationAccess = 'granted' | 'blocked' | 'unsupported';
 
-export function remindersFireWhileClosed() {
-  return isTauri();
+export function systemSchedulesReminders() {
+  return isTauri() && /android/i.test(navigator.userAgent);
 }
 
 function browserNotifications() {
@@ -34,7 +34,7 @@ export async function requestNotificationAccess() {
 }
 
 export function scheduleReminder(notice: ReminderNotice) {
-  if (!isTauri()) return;
+  if (!systemSchedulesReminders()) return;
   sendNotification({
     id: notice.id,
     title: notice.title,
@@ -44,25 +44,31 @@ export function scheduleReminder(notice: ReminderNotice) {
 }
 
 export async function cancelReminder(id: number) {
-  if (isTauri()) await cancel([id]);
+  if (systemSchedulesReminders()) await cancel([id]);
 }
 
-export function showReminder(
+export async function showReminder(
   notice: Omit<ReminderNotice, 'at'>,
   onOpen: (id: number) => void,
 ) {
   if (isTauri()) {
+    if (!(await isPermissionGranted())) return false;
     sendNotification({ id: notice.id, title: notice.title, autoCancel: true });
-    return;
+    return true;
   }
   const notifications = browserNotifications();
-  if (!notifications || notifications.permission !== 'granted') return;
-  const shown = new notifications(notice.title, { tag: String(notice.id) });
-  shown.onclick = () => {
-    window.focus();
-    shown.close();
-    onOpen(notice.id);
-  };
+  if (!notifications || notifications.permission !== 'granted') return false;
+  try {
+    const shown = new notifications(notice.title, { tag: String(notice.id) });
+    shown.onclick = () => {
+      window.focus();
+      shown.close();
+      onOpen(notice.id);
+    };
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function listenToReminderOpens(onOpen: (id: number) => void) {

@@ -3,15 +3,15 @@ import { persist } from 'zustand/middleware';
 import {
   cancelReminder,
   listenToReminderOpens,
-  remindersFireWhileClosed,
   scheduleReminder,
   showReminder,
+  systemSchedulesReminders,
 } from '@shared/platform';
 import { changeData, getData, updateTask, useData } from '@shared/storage';
 import type { AppData } from '@shared/storage';
 import { useSyncStore } from '@shared/sync';
 import { nextReminderTime, notificationId, planReminders } from './plan';
-import type { ScheduledReminders } from './plan';
+import type { Reminder, ScheduledReminders } from './plan';
 
 const syncGrace = 2_000;
 const syncTimeout = 15_000;
@@ -26,19 +26,60 @@ const useScheduledReminders = create<{ scheduled: ScheduledReminders }>()(
 
 let started = false;
 let showMissed = false;
+let rescheduleAll = true;
 let timer: ReturnType<typeof setTimeout> | undefined;
+const showing = new Set<string>();
+const unshown = new Set<string>();
 
 function taskForNotification(data: AppData, id: number) {
   return data.tasks.find((task) => notificationId(task.id) === id);
+}
+
+function clearReminders(taskIds: string[]) {
+  if (!taskIds.length) return;
+  changeData((current) =>
+    taskIds.reduce(
+      (updated, taskId) => updateTask(updated, taskId, { remindAt: null }),
+      current,
+    ),
+  );
+}
+
+function show(reminder: Reminder, openTask: (taskId: string) => void) {
+  const key = `${reminder.taskId}:${reminder.at}`;
+  if (showing.has(key) || unshown.has(key)) return;
+  showing.add(key);
+  showReminder(reminder, (id) => openNotification(id, openTask))
+    .then((shown) => {
+      if (!shown) {
+        unshown.add(key);
+        return;
+      }
+      if (
+        getData().tasks.some(
+          ({ id, remindAt }) =>
+            id === reminder.taskId && remindAt === reminder.at,
+        )
+      ) {
+        clearReminders([reminder.taskId]);
+      }
+    })
+    .catch((error: unknown) => {
+      unshown.add(key);
+      report(error);
+    })
+    .finally(() => showing.delete(key));
 }
 
 function reconcile(openTask: (taskId: string) => void) {
   const data = getData();
   const { scheduled } = useScheduledReminders.getState();
   const plan = planReminders(data, scheduled, Date.now(), {
-    firesWhileClosed: remindersFireWhileClosed(),
+    systemSchedules: systemSchedulesReminders(),
     showMissed,
+    rescheduleAll,
   });
+  rescheduleAll = false;
   const next = { ...scheduled };
 
   for (const id of plan.cancel) void cancelReminder(id).catch(report);
@@ -46,14 +87,7 @@ function reconcile(openTask: (taskId: string) => void) {
   for (const reminder of plan.schedule) {
     try {
       scheduleReminder({ ...reminder, at: new Date(reminder.at) });
-      next[reminder.taskId] = reminder.at;
-    } catch (error) {
-      report(error);
-    }
-  }
-  for (const reminder of plan.show) {
-    try {
-      showReminder(reminder, (id) => openNotification(id, openTask));
+      next[reminder.taskId] = { at: reminder.at, title: reminder.title };
     } catch (error) {
       report(error);
     }
@@ -61,14 +95,8 @@ function reconcile(openTask: (taskId: string) => void) {
   if (!sameRecord(scheduled, next)) {
     useScheduledReminders.setState({ scheduled: next });
   }
-  if (plan.clear.length) {
-    changeData((current) =>
-      plan.clear.reduce(
-        (updated, taskId) => updateTask(updated, taskId, { remindAt: null }),
-        current,
-      ),
-    );
-  }
+  for (const reminder of plan.show) show(reminder, openTask);
+  clearReminders(plan.clear);
   planTimer(openTask);
 }
 
@@ -76,7 +104,11 @@ function sameRecord(first: ScheduledReminders, second: ScheduledReminders) {
   const keys = Object.keys(first);
   return (
     keys.length === Object.keys(second).length &&
-    keys.every((key) => first[key] === second[key])
+    keys.every(
+      (key) =>
+        first[key]?.at === second[key]?.at &&
+        first[key]?.title === second[key]?.title,
+    )
   );
 }
 
@@ -136,6 +168,10 @@ function report(error: unknown) {
 export function startReminders(openTask: (taskId: string) => void) {
   if (started) return;
   started = true;
+  window.addEventListener('focus', () => {
+    unshown.clear();
+    safely(openTask);
+  });
   useData.subscribe(() => safely(openTask));
   void listenToReminderOpens((id) => openNotification(id, openTask)).catch(
     report,
