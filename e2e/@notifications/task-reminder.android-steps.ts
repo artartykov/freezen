@@ -17,6 +17,7 @@ import './task-reminder.shared';
 
 const minute = 60_000;
 const quietPeriod = 3_000;
+const connectAttempts = 5;
 const notificationTimeout = 30_000;
 const reminderStepTimeout = 120_000;
 const documentName = 'data.automerge';
@@ -72,6 +73,19 @@ async function reminderOf(title: string) {
   const task = data.tasks.find((candidate) => candidate.title === title);
   assert.ok(task, `To-do "${title}" is missing`);
   return task.remindAt;
+}
+
+async function connectWithRetries() {
+  const failures: string[] = [];
+  for (let attempt = 1; attempt <= connectAttempts; attempt++) {
+    try {
+      return await connectToApp(getAndroidDevice());
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : String(error));
+      await setTimeout(2_000);
+    }
+  }
+  throw new Error(`Could not connect to FreeZen:\n${failures.join('\n')}`);
 }
 
 Given(
@@ -142,7 +156,7 @@ When(
       async () => /^\d+$/.test((await shell(`pidof ${packageName}`)).trim()),
       'FreeZen did not open from the notification',
     );
-    this.page = await connectToApp(device);
+    this.page = await connectWithRetries();
   },
 );
 
@@ -164,11 +178,13 @@ Then(
 
 After({ tags: '@notifications' }, async function (this: AppWorld, { result }) {
   if (result?.status !== Status.FAILED) return;
-  const log = await shell('logcat -d -t 400');
-  const lines = log
-    .split('\n')
-    .filter((line) => /Tauri|Console|chromium|Reminders|freezen/i.test(line))
-    .slice(-80);
+  const log = (await shell('logcat -d')).split('\n');
+  const matching = log.filter((line) =>
+    /Tauri|Console|chromium|Reminders|freezen|AndroidRuntime|ActivityTaskManager/i.test(
+      line,
+    ),
+  );
+  const lines = (matching.length ? matching : log).slice(-120);
   console.log(
     [`Page: ${this.page?.url() ?? 'not connected'}`, ...lines].join('\n'),
   );
