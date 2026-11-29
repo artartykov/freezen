@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout } from 'node:timers/promises';
-import { Given, Then, When } from '@cucumber/cucumber';
+import { After, Given, Status, Then, When } from '@cucumber/cucumber';
 import { defaultData } from '../../src/shared/storage/document';
 import { createTask } from '../../src/shared/storage/factories';
 import { completeOnboarding } from '../@onboarding/onboarding.shared';
@@ -134,6 +134,7 @@ When(
   { timeout: reminderStepTimeout },
   async function (this: AppWorld, text: string) {
     const device = getAndroidDevice();
+    await shell('logcat -c');
     await shell('cmd statusbar expand-notifications');
     await device.tap({ text });
     await shell('cmd statusbar collapse');
@@ -160,3 +161,15 @@ Then(
     );
   },
 );
+
+After({ tags: '@notifications' }, async function (this: AppWorld, { result }) {
+  if (result?.status !== Status.FAILED) return;
+  const log = await shell('logcat -d -t 400');
+  const lines = log
+    .split('\n')
+    .filter((line) => /Tauri|Console|chromium|Reminders|freezen/i.test(line))
+    .slice(-80);
+  console.log(
+    [`Page: ${this.page?.url() ?? 'not connected'}`, ...lines].join('\n'),
+  );
+});

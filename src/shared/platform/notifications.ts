@@ -65,9 +65,16 @@ export function showReminder(
 
 export async function listenToReminderOpens(onOpen: (id: number) => void) {
   if (!isTauri()) return;
-  await onAction((event) => {
-    if (event.notification) onOpen(event.notification.id);
-  });
-  const launched = await invoke<number | null>('take_launch_notification');
-  if (launched !== null) onOpen(launched);
+  const [listening, launched] = await Promise.allSettled([
+    onAction((event) => {
+      if (event.notification) onOpen(event.notification.id);
+    }),
+    invoke<number | null>('take_launch_notification'),
+  ]);
+  if (launched.status === 'fulfilled' && launched.value !== null) {
+    onOpen(launched.value);
+  }
+  for (const result of [listening, launched]) {
+    if (result.status === 'rejected') throw result.reason;
+  }
 }
