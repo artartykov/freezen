@@ -1,7 +1,10 @@
 import type * as AutomergeApi from '@automerge/automerge/slim';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { newDataDocument } from '../src/shared/storage/automerge';
+import {
+  newDataDocument,
+  readDataDocument,
+} from '../src/shared/storage/automerge';
 import type { AppData } from '../src/shared/storage/document';
 import { pageHeading } from './navigation';
 import type { AppWorld } from './world';
@@ -33,17 +36,52 @@ export async function openAfterOnboarding(world: AppWorld) {
   await pageHeading(world.page, 'Focus').waitFor();
 }
 
+async function initializeAutomerge() {
+  if (Automerge.isWasmInitialized()) return;
+  const wasm = await readFile(
+    resolveModule.resolve('@automerge/automerge/automerge.wasm'),
+  );
+  await Automerge.initializeWasm(new Uint8Array(wasm));
+}
+
+export async function readBrowserData(world: AppWorld) {
+  await initializeAutomerge();
+  const bytes = await world.page.evaluate(
+    () =>
+      new Promise<number[]>((resolve, reject) => {
+        const open = indexedDB.open('freezen', 1);
+        open.onerror = () =>
+          reject(open.error ?? new Error('Unable to open storage'));
+        open.onsuccess = () => {
+          const database = open.result;
+          const request = database
+            .transaction('data', 'readonly')
+            .objectStore('data')
+            .get('automerge');
+          request.onerror = () => {
+            database.close();
+            reject(request.error ?? new Error('Unable to read storage'));
+          };
+          request.onsuccess = () => {
+            database.close();
+            resolve(Array.from(request.result as Uint8Array));
+          };
+        };
+      }),
+  );
+  return readDataDocument(
+    Automerge.load<Parameters<typeof readDataDocument>[0]>(
+      Uint8Array.from(bytes),
+    ),
+  );
+}
+
 export async function openWithBrowserData(
   world: AppWorld,
   data: AppData,
   lastPath: string,
 ) {
-  if (!Automerge.isWasmInitialized()) {
-    const wasm = await readFile(
-      resolveModule.resolve('@automerge/automerge/automerge.wasm'),
-    );
-    await Automerge.initializeWasm(new Uint8Array(wasm));
-  }
+  await initializeAutomerge();
   const bytes = Array.from(Automerge.save(newDataDocument(data)));
   const url = new URL('/e2e-fixture', browserAppUrl).href;
   await world.page.route(url, (route) => route.fulfill({ body: '' }), {

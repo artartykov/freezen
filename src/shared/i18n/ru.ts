@@ -443,10 +443,8 @@ export const ru = {
   },
   repeat: {
     title: 'Повтор',
-    day: 'Каждый день',
-    week: 'Каждую неделю',
-    month: 'Каждый месяц',
-    year: 'Каждый год',
+    soon: 'Скоро',
+    unavailable: 'Повтор, скоро',
   },
   reorder: {
     pickedUp: (name: string, position: number, count: number) =>

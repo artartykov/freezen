@@ -74,17 +74,16 @@ Feature: Create task
     When I go to the "Get Started with FreeZen" project
     And I open the task composer
     And I change the composer destination from "Next" to "Scheduled"
-    And I schedule the composer draft for "2099-12-31" with repeat "Every week"
+    And I schedule the composer draft for "2099-12-31"
     And I expand the description and enter "First task only"
     And I enter "First scheduled task" as the task name and send it
     Then the composer is open with an empty task name and collapsed description
     And the composer destination is "Scheduled" with project "Get Started with FreeZen"
-    And the composer keeps the start date "2099-12-31" and repeat "Every week"
+    And the composer keeps the start date "2099-12-31"
     When I enter "Second scheduled task" as the task name and send it
     And I dismiss the task composer
     And I open the task composer
     Then the composer destination is "Next" with project "Get Started with FreeZen"
-    And the composer offers repeat only in the scheduled row
 
   @android
   Scenario: The composer remains above the Android keyboard

@@ -1,12 +1,11 @@
 import { Bell, BellRing, Repeat as RepeatIcon } from 'lucide-react';
 import { useI18n } from '@shared/i18n';
-import type { Repeat, Task } from '@shared/storage';
+import type { Task } from '@shared/storage';
 import { formatReminder } from '../lib/reminder';
 import { PropertyRow } from './PropertyRow';
 import { RemindSheet } from './RemindSheet';
-import { RepeatSheet } from './RepeatSheet';
 
-export type ReminderSheet = 'remind' | 'repeat';
+export type ReminderSheet = 'remind';
 
 type TaskRemindersProps = {
   task: Task;
@@ -25,11 +24,6 @@ export function TaskReminders({
 
   function remind(remindAt: string | null) {
     onChange({ remindAt });
-    onSheet(null);
-  }
-
-  function repeat(value: Repeat | null) {
-    onChange({ repeat: value });
     onSheet(null);
   }
 
@@ -54,26 +48,19 @@ export function TaskReminders({
       </PropertyRow>
       <PropertyRow
         icon={<RepeatIcon aria-hidden="true" />}
-        empty={!task.repeat}
-        onOpen={() => onSheet('repeat')}
+        empty
+        disabled
+        label={messages.repeat.unavailable}
       >
-        {task.repeat ? (
-          messages.repeat[task.repeat]
-        ) : (
-          <span className="text-muted">{messages.repeat.title}</span>
-        )}
+        <span className="text-muted">{messages.repeat.title}</span>
+        <span className="ml-auto text-sm text-muted">
+          {messages.repeat.soon}
+        </span>
       </PropertyRow>
       {sheet === 'remind' && (
         <RemindSheet
           value={task.remindAt}
           onChange={remind}
-          onClose={() => onSheet(null)}
-        />
-      )}
-      {sheet === 'repeat' && (
-        <RepeatSheet
-          value={task.repeat}
-          onChange={repeat}
           onClose={() => onSheet(null)}
         />
       )}

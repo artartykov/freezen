@@ -8,10 +8,12 @@ import {
   createTask,
 } from './factories';
 import {
+  clearTaskRepeats,
   deleteTrashEntries,
   moveOrphanedItemsToInbox,
   moveTasks,
   restoreProject,
+  setTasksCompleted,
   trashProject,
   trashReferenceItems,
 } from './mutations';
@@ -193,5 +195,31 @@ describe('permanent deletion from Trash', () => {
       }),
     ]);
     expect(moveOrphanedItemsToInbox(result)).toBe(result);
+  });
+});
+
+describe('repeat is unavailable', () => {
+  it('completes a to-do saved with a repeat without creating a copy', () => {
+    const task = createTask({ title: 'Water plants', repeat: 'week' });
+    const data = setTasksCompleted(
+      { ...defaultData, tasks: [task] },
+      [task.id],
+      true,
+    );
+
+    expect(data.tasks).toHaveLength(1);
+    expect(data.tasks[0]?.completedAt).not.toBeNull();
+  });
+
+  it('clears saved repeats and keeps data without repeats unchanged', () => {
+    const repeating = createTask({ repeat: 'month' });
+    const plain = createTask();
+    const data = { ...defaultData, tasks: [repeating, plain] };
+
+    const cleared = clearTaskRepeats(data);
+
+    expect(cleared.tasks.map((task) => task.repeat)).toEqual([null, null]);
+    expect(cleared.tasks[1]).toBe(plain);
+    expect(clearTaskRepeats(cleared)).toBe(cleared);
   });
 });

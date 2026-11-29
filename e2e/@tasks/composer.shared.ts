@@ -129,7 +129,7 @@ Then(
       'Project',
       'Scheduled',
       await controls.getByRole('button', { name: /^for / }).innerText(),
-      'Repeat',
+      'RepeatSoon',
     ]);
   },
 );
@@ -217,19 +217,17 @@ When(
 );
 
 When(
-  'I schedule the composer draft for {string} with repeat {string}',
-  async function (this: AppWorld, date: string, repeat: string) {
+  'I schedule the composer draft for {string}',
+  async function (this: AppWorld, date: string) {
     const composer = taskComposer(this.page);
     await composer.getByRole('button', { name: /^for / }).click();
     await pickCalendarDate(this.page, 'Start date', date);
-    await composer.getByRole('button', { name: 'Repeat', exact: true }).click();
-    await this.page.getByRole('radio', { name: repeat, exact: true }).click();
   },
 );
 
 Then(
-  'the composer keeps the start date {string} and repeat {string}',
-  async function (this: AppWorld, date: string, repeat: string) {
+  'the composer keeps the start date {string}',
+  async function (this: AppWorld, date: string) {
     const composer = taskComposer(this.page);
     const formatted = new Intl.DateTimeFormat('en', {
       day: 'numeric',
@@ -239,32 +237,6 @@ Then(
     await composer
       .getByRole('button', { name: `for ${formatted}`, exact: true })
       .waitFor();
-    await composer.getByRole('button', { name: repeat, exact: true }).waitFor();
-  },
-);
-
-Then(
-  'the composer offers repeat only in the scheduled row',
-  async function (this: AppWorld) {
-    const composer = taskComposer(this.page);
-    assert.equal(
-      await composer
-        .getByRole('button', { name: /^(for |Repeat$|Every )/ })
-        .count(),
-      0,
-    );
-    await composer
-      .getByRole('button', { name: 'Add task properties', exact: true })
-      .click();
-    const menu = composer.getByRole('menu', {
-      name: 'Add task properties',
-      exact: true,
-    });
-    await menu.waitFor();
-    assert.equal(
-      await menu.getByRole('menuitem', { name: 'Repeat', exact: true }).count(),
-      0,
-    );
   },
 );
 

@@ -26,9 +26,8 @@ import type { ComposerEntry } from './ComposerMenu';
 import { PropertyPicker } from './Properties';
 import type { PropertyName } from './Properties';
 import { RemindSheet } from './RemindSheet';
-import { RepeatSheet } from './RepeatSheet';
 
-type Picker = PropertyName | 'remind' | 'repeat' | 'start' | 'contact';
+type Picker = PropertyName | 'remind' | 'start' | 'contact';
 
 function scrollTrack(event: WheelEvent<HTMLDivElement>) {
   if (event.deltaX || !event.deltaY || event.ctrlKey) return;
@@ -101,29 +100,18 @@ export function ComposerToolbar({
       label: messages.remind.title,
       icon: <BellRing aria-hidden="true" />,
     },
-    {
-      key: 'repeat',
-      label: messages.repeat.title,
-      icon: <Repeat aria-hidden="true" />,
-    },
   ] as const;
-  const propertyMenus: ComposerEntry[] = properties
-    .filter((entry) => entry.key !== 'repeat')
-    .map((entry) => ({
-      ...entry,
-      onSelect: () => setPicker(entry.key),
-    }));
+  const propertyMenus: ComposerEntry[] = properties.map((entry) => ({
+    ...entry,
+    onSelect: () => setPicker(entry.key),
+  }));
   const propertyValues = {
     time: task.minutes ? text.time(task.minutes) : null,
     energy: task.energy ? text.energy[task.energy] : null,
     remind: task.remindAt ? formatReminder(task.remindAt, locale) : null,
-    repeat:
-      task.repeat && (task.state !== 'scheduled' || task.logged)
-        ? messages.repeat[task.repeat]
-        : null,
     tags: task.tagIds.length ? text.tags(task.tagIds.length) : null,
   };
-  const order = ['time', 'energy', 'remind', 'repeat', 'tags'] as const;
+  const order = ['time', 'energy', 'remind', 'tags'] as const;
   return (
     <>
       <fieldset
@@ -207,7 +195,6 @@ export function ComposerToolbar({
             }}
             onContact={() => setPicker('contact')}
             onStart={() => setPicker('start')}
-            onRepeat={() => setPicker('repeat')}
           />
         </div>
       </fieldset>
@@ -288,7 +275,6 @@ function ComposerDestination({
   onDismiss,
   onContact,
   onStart,
-  onRepeat,
 }: {
   task: Task;
   destinations: DestinationOption[];
@@ -298,7 +284,6 @@ function ComposerDestination({
   onDismiss: () => void;
   onContact: () => void;
   onStart: () => void;
-  onRepeat: () => void;
 }) {
   const { messages } = useI18n();
   const current = task.logged ? 'logbook' : task.state;
@@ -354,7 +339,6 @@ function ComposerDestination({
         current={current}
         onContact={onContact}
         onStart={onStart}
-        onRepeat={onRepeat}
       />
     </div>
   );
@@ -366,14 +350,12 @@ function ComposerDestinationDetails({
   current,
   onContact,
   onStart,
-  onRepeat,
 }: {
   task: Task;
   start: string;
   current: Task['state'] | 'logbook';
   onContact: () => void;
   onStart: () => void;
-  onRepeat: () => void;
 }) {
   const { messages, locale } = useI18n();
   const text = messages.composer;
@@ -420,19 +402,13 @@ function ComposerDestinationDetails({
           <span aria-hidden="true" className="h-5 bg-line" />
           <button
             type="button"
-            className={
-              task.repeat
-                ? `${destinationChip} text-focus-ring`
-                : destinationChip
-            }
-            onClick={onRepeat}
+            disabled
+            aria-label={messages.repeat.unavailable}
+            className={`${destinationChip} cursor-default opacity-50`}
           >
             <Repeat aria-hidden="true" />
-            <span className="min-w-0 truncate">
-              {task.repeat
-                ? messages.repeat[task.repeat]
-                : messages.repeat.title}
-            </span>
+            <span className="min-w-0 truncate">{messages.repeat.title}</span>
+            <span className="shrink-0 text-xs">{messages.repeat.soon}</span>
           </button>
         </div>
       </div>
@@ -474,13 +450,6 @@ function ComposerPickers({
         <RemindSheet
           value={task.remindAt}
           onChange={(remindAt) => commit({ remindAt }, 'remind')}
-          onClose={onClose}
-        />
-      )}
-      {picker === 'repeat' && (
-        <RepeatSheet
-          value={task.repeat}
-          onChange={(repeat) => commit({ repeat })}
           onClose={onClose}
         />
       )}
