@@ -209,7 +209,16 @@ After({ tags: '@notifications' }, async function (this: AppWorld, { result }) {
       }),
     )
     .catch((error: unknown) => String(error));
+  const activities = (await shell('dumpsys activity activities'))
+    .split('\n')
+    .filter((line) => line.includes(packageName) && /intent|Intent/.test(line))
+    .slice(0, 20);
   console.log(
-    [`State: ${state}`, ...(consoles.get(this) ?? []), ...lines].join('\n'),
+    [
+      `State: ${state}`,
+      ...activities,
+      ...(consoles.get(this) ?? []),
+      ...lines,
+    ].join('\n'),
   );
 });

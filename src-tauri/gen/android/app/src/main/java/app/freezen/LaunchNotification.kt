@@ -26,6 +26,8 @@ class LaunchNotification(private val host: Activity) : Plugin(host) {
 
     @Command
     fun takeLaunchNotification(invoke: Invoke) {
+        remember(host.intent)
+        host.intent?.removeExtra(notificationIdKey)
         invoke.resolveObject(launched)
         launched = -1
     }
