@@ -2,7 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, syncAppearance } from '@app';
 import { resolveI18n } from '@shared/i18n';
-import { createTutorialData, openStorage } from '@shared/storage';
+import {
+  changeData,
+  clearTaskRepeats,
+  createTutorialData,
+  openStorage,
+} from '@shared/storage';
 import { startDeviceSync } from '@shared/sync';
 
 const system = resolveI18n(navigator.languages);
@@ -22,6 +27,7 @@ openStorage(() =>
   createTutorialData(system.messages.tutorial, system.locale),
 ).then(
   () => {
+    changeData(clearTaskRepeats);
     startDeviceSync();
     render(true);
   },

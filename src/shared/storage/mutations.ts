@@ -1,4 +1,4 @@
-import { addDays, nextIsoDate, nextTimestamp, todayIso } from '@shared/lib';
+import { addDays, todayIso } from '@shared/lib';
 import type {
   AppData,
   Project,
@@ -7,7 +7,6 @@ import type {
   ReferenceItem,
   Settings,
   Tag,
-  Repeat,
   Task,
   TaskState,
 } from './document';
@@ -74,44 +73,23 @@ export function updateTask(
   return mapTasks(data, [id], (task) => ({ ...task, ...fields }));
 }
 
-function repeatTask(task: Task, repeat: Repeat, moment: Date): Task {
-  const today = todayIso();
-  return {
+function completeTasks(data: AppData, ids: string[]): AppData {
+  const logImmediately = data.settings.logCompleted === 'immediately';
+  const completedAt = now();
+  return mapTasks(data, ids, (task) => ({
     ...task,
-    id: newId(),
-    due: task.due ? nextIsoDate(task.due, repeat, today) : null,
-    start: task.start ? nextIsoDate(task.start, repeat, today) : null,
-    remindAt: task.remindAt
-      ? nextTimestamp(task.remindAt, repeat, moment)
-      : null,
-    completedAt: null,
-    logged: false,
-    trashed: false,
-  };
+    completedAt: task.completedAt ?? completedAt,
+    logged: task.logged || (logImmediately && !task.trashed),
+  }));
 }
 
-function completeTasks(
-  data: AppData,
-  ids: string[],
-  repeating: boolean,
-): AppData {
-  const logImmediately = data.settings.logCompleted === 'immediately';
-  const idSet = new Set(ids);
-  const moment = new Date();
-  const completedAt = moment.toISOString();
+export function clearTaskRepeats(data: AppData): AppData {
+  if (!data.tasks.some((task) => task.repeat !== null)) return data;
   return {
     ...data,
-    tasks: data.tasks.flatMap((task) => {
-      if (!idSet.has(task.id)) return [task];
-      const done: Task = {
-        ...task,
-        completedAt: task.completedAt ?? completedAt,
-        logged: task.logged || (logImmediately && !task.trashed),
-      };
-      if (!repeating || !task.repeat || task.completedAt || task.trashed)
-        return [done];
-      return [done, repeatTask(task, task.repeat, moment)];
-    }),
+    tasks: data.tasks.map((task) =>
+      task.repeat === null ? task : { ...task, repeat: null },
+    ),
   };
 }
 
@@ -120,7 +98,7 @@ export function setTasksCompleted(
   ids: string[],
   completed: boolean,
 ): AppData {
-  if (completed) return completeTasks(data, ids, true);
+  if (completed) return completeTasks(data, ids);
   return mapTasks(data, ids, (task) => ({
     ...task,
     completedAt: null,
@@ -379,7 +357,7 @@ export function setProjectCompleted(
   const ids = projectTasks(data, id)
     .filter((task) => (completed ? !task.completedAt : true))
     .map((task) => task.id);
-  const withTasks = completed ? completeTasks(data, ids, false) : data;
+  const withTasks = completed ? completeTasks(data, ids) : data;
   return updateProject(withTasks, id, {
     completedAt: completed ? now() : null,
     logged: completed && logImmediately,

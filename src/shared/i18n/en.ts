@@ -430,10 +430,8 @@ export const en = {
   },
   repeat: {
     title: 'Repeat',
-    day: 'Every day',
-    week: 'Every week',
-    month: 'Every month',
-    year: 'Every year',
+    soon: 'Soon',
+    unavailable: 'Repeat, coming soon',
   },
   reorder: {
     pickedUp: (name: string, position: number, count: number) =>
