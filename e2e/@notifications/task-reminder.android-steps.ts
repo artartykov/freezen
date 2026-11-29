@@ -95,6 +95,7 @@ Given(
     await completeOnboarding(this);
     await shell(`pm grant ${packageName} ${androidPermissions.notifications}`);
     const path = await documentPath();
+    await waitForLocalStorageOnDisk(this);
     await shell(`am force-stop ${packageName}`);
     const remindAt = (await deviceTime()) + minute;
     reminders.set(this, remindAt);
