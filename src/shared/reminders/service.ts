@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import {
   cancelReminder,
   listenToReminderOpens,
+  notificationAccess,
   scheduleReminder,
   showReminder,
   systemSchedulesReminders,
@@ -29,6 +30,7 @@ let showMissed = false;
 let rescheduleAll = true;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const showing = new Set<string>();
+const checking = new Set<string>();
 const unshown = new Set<string>();
 
 function taskForNotification(data: AppData, id: number) {
@@ -71,10 +73,32 @@ function show(reminder: Reminder, openTask: (taskId: string) => void) {
     .finally(() => showing.delete(key));
 }
 
+function confirmDelivery(taskIds: string[]) {
+  const pending = taskIds.filter((taskId) => !checking.has(taskId));
+  if (!pending.length) return;
+  for (const taskId of pending) checking.add(taskId);
+  notificationAccess()
+    .then((access) => {
+      if (access === 'granted') {
+        clearReminders(pending);
+        return;
+      }
+      const { scheduled } = useScheduledReminders.getState();
+      const next = { ...scheduled };
+      for (const taskId of pending) delete next[taskId];
+      useScheduledReminders.setState({ scheduled: next });
+    })
+    .catch(report)
+    .finally(() => {
+      for (const taskId of pending) checking.delete(taskId);
+    });
+}
+
 function reconcile(openTask: (taskId: string) => void) {
   const data = getData();
   const { scheduled } = useScheduledReminders.getState();
-  const plan = planReminders(data, scheduled, Date.now(), {
+  const now = Date.now();
+  const plan = planReminders(data, scheduled, now, {
     systemSchedules: systemSchedulesReminders(),
     showMissed,
     rescheduleAll,
@@ -96,8 +120,9 @@ function reconcile(openTask: (taskId: string) => void) {
     useScheduledReminders.setState({ scheduled: next });
   }
   for (const reminder of plan.show) show(reminder, openTask);
+  confirmDelivery(plan.delivered);
   clearReminders(plan.clear);
-  planTimer(openTask);
+  planTimer(openTask, now);
 }
 
 function sameRecord(first: ScheduledReminders, second: ScheduledReminders) {
@@ -120,9 +145,9 @@ function safely(openTask: (taskId: string) => void) {
   }
 }
 
-function planTimer(openTask: (taskId: string) => void) {
+function planTimer(openTask: (taskId: string) => void, now: number) {
   clearTimeout(timer);
-  const next = nextReminderTime(getData(), Date.now());
+  const next = nextReminderTime(getData(), now);
   if (next === null) return;
   timer = setTimeout(
     () => safely(openTask),

@@ -6,7 +6,7 @@ import {
   trashProject,
 } from '@shared/storage';
 import type { Task } from '@shared/storage';
-import { notificationId, planReminders } from './plan';
+import { nextReminderTime, notificationId, planReminders } from './plan';
 import type { PlanOptions } from './plan';
 
 const now = Date.parse('2026-12-01T09:00:00Z');
@@ -175,8 +175,32 @@ describe('reminder planning', () => {
     );
 
     expect(onAndroid.show).toEqual([]);
-    expect(onAndroid.clear).toEqual([task.id]);
+    expect(onAndroid.delivered).toEqual([task.id]);
+    expect(onAndroid.clear).toEqual([]);
+    expect(onAndroid.forget).toEqual([]);
     expect(inBrowser.show.map(({ taskId }) => taskId)).toEqual([task.id]);
+  });
+
+  it('cancels the old alarm when a reminder moves into the past', () => {
+    const task = createTask({ title: 'Call', remindAt: earlier });
+
+    const plan = planReminders(
+      dataWith(task),
+      known(task, later),
+      now,
+      android,
+    );
+
+    expect(plan.show.map(({ at }) => at)).toEqual([earlier]);
+    expect(plan.cancel).toEqual([notificationId(task.id)]);
+    expect(plan.forget).toEqual([task.id]);
+  });
+
+  it('keeps a reminder that comes due right after planning on the timer', () => {
+    const task = createTask({ title: 'Call', remindAt: later });
+
+    expect(nextReminderTime(dataWith(task), now)).toBe(Date.parse(later));
+    expect(nextReminderTime(dataWith(task), Date.parse(later) + 1)).toBeNull();
   });
 
   it('silently clears a reminder that came due while its to-do was done', () => {

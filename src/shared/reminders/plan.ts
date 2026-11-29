@@ -15,6 +15,7 @@ export type ReminderPlan = {
   schedule: Reminder[];
   cancel: number[];
   show: Reminder[];
+  delivered: string[];
   clear: string[];
   forget: string[];
 };
@@ -64,6 +65,7 @@ export function planReminders(
     schedule: [],
     cancel: [],
     show: [],
+    delivered: [],
     clear: [],
     forget: [],
   };
@@ -81,11 +83,12 @@ export function planReminders(
         plan.schedule.push(reminder);
       }
     } else if (options.systemSchedules && known?.at === reminder.at) {
-      plan.clear.push(reminder.taskId);
-      plan.forget.push(reminder.taskId);
+      plan.delivered.push(reminder.taskId);
     } else if (options.showMissed) {
       plan.show.push(reminder);
-      if (known) plan.forget.push(reminder.taskId);
+      if (!known) continue;
+      plan.forget.push(reminder.taskId);
+      if (Date.parse(known.at) > now) plan.cancel.push(reminder.id);
     }
   }
 
