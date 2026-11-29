@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.1](https://github.com/artartykov/freezen/compare/v1.10.0...v1.10.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* delete trash entries permanently on all devices ([#59](https://github.com/artartykov/freezen/issues/59)) ([bb10961](https://github.com/artartykov/freezen/commit/bb109612b14fe65b112fb56133ae5cca20b932f7))
+* disable repeating to-dos until they are redesigned ([#61](https://github.com/artartykov/freezen/issues/61)) ([5368ee2](https://github.com/artartykov/freezen/commit/5368ee21d4180b6def2c70a861aa1a1f2287468f))
+
 ## [1.10.0](https://github.com/artartykov/freezen/compare/v1.9.0...v1.10.0) (2026-11-25)
 
 
