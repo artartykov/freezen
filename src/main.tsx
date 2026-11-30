@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App, syncAppearance } from '@app';
+import { App, startTaskReminders, syncAppearance } from '@app';
 import { resolveI18n } from '@shared/i18n';
 import {
   changeData,
@@ -29,6 +29,7 @@ openStorage(() =>
   () => {
     changeData(clearTaskRepeats);
     startDeviceSync();
+    startTaskReminders();
     render(true);
   },
   (error: unknown) => {

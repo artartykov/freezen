@@ -95,6 +95,10 @@ function withTimeout<T>(promise: Promise<T>, timeout: number, action: string) {
 async function launchApp(device: AndroidDevice) {
   await device.shell(`am force-stop ${packageName}`);
   await device.shell(`am start -W -n ${packageName}/.MainActivity`);
+  return connectToApp(device);
+}
+
+export async function connectToApp(device: AndroidDevice) {
   const pid = (await device.shell(`pidof ${packageName}`)).toString().trim();
   if (!/^\d+$/.test(pid)) {
     throw new Error(`FreeZen did not start: pidof returned "${pid}"`);
@@ -157,7 +161,7 @@ Given(
   },
 );
 
-async function waitForLocalStorageOnDisk(world: AppWorld) {
+export async function waitForLocalStorageOnDisk(world: AppWorld) {
   const values = await world.page.evaluate(() =>
     Object.keys(localStorage).map((key) => localStorage.getItem(key) ?? ''),
   );

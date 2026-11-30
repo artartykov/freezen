@@ -17,3 +17,13 @@ export {
   prepareAndroidDocument,
   saveDocument,
 } from './storage';
+export {
+  cancelReminder,
+  listenToReminderOpens,
+  notificationAccess,
+  requestNotificationAccess,
+  scheduleReminder,
+  showReminder,
+  systemSchedulesReminders,
+} from './notifications';
+export type { NotificationAccess, ReminderNotice } from './notifications';

@@ -1,6 +1,6 @@
 # ADR-0015: Automerge Storage and Recovery
 
-- accepted - 2026-12-29
+- accepted - 2026-11-21
 
 ## Decision
 
