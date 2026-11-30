@@ -175,7 +175,9 @@ describe('reminder planning', () => {
     );
 
     expect(onAndroid.show).toEqual([]);
-    expect(onAndroid.delivered).toEqual([task.id]);
+    expect(onAndroid.delivered.map(({ taskId, at }) => [taskId, at])).toEqual([
+      [task.id, earlier],
+    ]);
     expect(onAndroid.clear).toEqual([]);
     expect(onAndroid.forget).toEqual([]);
     expect(inBrowser.show.map(({ taskId }) => taskId)).toEqual([task.id]);

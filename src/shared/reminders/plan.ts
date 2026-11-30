@@ -15,7 +15,7 @@ export type ReminderPlan = {
   schedule: Reminder[];
   cancel: number[];
   show: Reminder[];
-  delivered: string[];
+  delivered: Reminder[];
   clear: string[];
   forget: string[];
 };
@@ -83,7 +83,7 @@ export function planReminders(
         plan.schedule.push(reminder);
       }
     } else if (options.systemSchedules && known?.at === reminder.at) {
-      plan.delivered.push(reminder.taskId);
+      plan.delivered.push(reminder);
     } else if (options.showMissed) {
       plan.show.push(reminder);
       if (!known) continue;

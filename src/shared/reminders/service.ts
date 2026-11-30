@@ -57,14 +57,7 @@ function show(reminder: Reminder, openTask: (taskId: string) => void) {
         unshown.add(key);
         return;
       }
-      if (
-        getData().tasks.some(
-          ({ id, remindAt }) =>
-            id === reminder.taskId && remindAt === reminder.at,
-        )
-      ) {
-        clearReminders([reminder.taskId]);
-      }
+      if (stillDue(reminder)) clearReminders([reminder.taskId]);
     })
     .catch((error: unknown) => {
       unshown.add(key);
@@ -73,24 +66,35 @@ function show(reminder: Reminder, openTask: (taskId: string) => void) {
     .finally(() => showing.delete(key));
 }
 
-function confirmDelivery(taskIds: string[]) {
-  const pending = taskIds.filter((taskId) => !checking.has(taskId));
+function stillDue(reminder: Reminder) {
+  return getData().tasks.some(
+    ({ id, remindAt }) => id === reminder.taskId && remindAt === reminder.at,
+  );
+}
+
+function confirmDelivery(reminders: Reminder[]) {
+  const pending = reminders.filter(
+    (reminder) => !checking.has(`${reminder.taskId}:${reminder.at}`),
+  );
   if (!pending.length) return;
-  for (const taskId of pending) checking.add(taskId);
+  const keys = pending.map(({ taskId, at }) => `${taskId}:${at}`);
+  for (const key of keys) checking.add(key);
   notificationAccess()
     .then((access) => {
       if (access === 'granted') {
-        clearReminders(pending);
+        clearReminders(pending.filter(stillDue).map(({ taskId }) => taskId));
         return;
       }
       const { scheduled } = useScheduledReminders.getState();
       const next = { ...scheduled };
-      for (const taskId of pending) delete next[taskId];
+      for (const { taskId, at } of pending) {
+        if (next[taskId]?.at === at) delete next[taskId];
+      }
       useScheduledReminders.setState({ scheduled: next });
     })
     .catch(report)
     .finally(() => {
-      for (const taskId of pending) checking.delete(taskId);
+      for (const key of keys) checking.delete(key);
     });
 }
 
